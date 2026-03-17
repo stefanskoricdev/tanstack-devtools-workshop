@@ -21,6 +21,15 @@ async function initializeSchema(db: Database): Promise<void> {
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
 		);
+
+		CREATE TABLE IF NOT EXISTS profile (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			first_name TEXT NOT NULL,
+			last_name TEXT NOT NULL,
+			age INTEGER NOT NULL,
+			hobbies_json TEXT NOT NULL DEFAULT '[]',
+			updated_at TEXT NOT NULL
+		);
 	`);
 }
 

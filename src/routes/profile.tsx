@@ -1,15 +1,52 @@
 /** biome-ignore-all lint/suspicious/noArrayIndexKey: <explanation> */
+
 import type { AnyFieldApi } from "@tanstack/react-form";
-import { formOptions, useForm } from "@tanstack/react-form";
+import {
+	createFormHook,
+	createFormHookContexts,
+	formOptions,
+} from "@tanstack/react-form";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { TRPCClientError } from "@trpc/client";
 import { Plus, X } from "lucide-react";
-import z from "zod";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
+import { profileQueryOptions } from "#/queries/profile";
+import { getTrpcClient } from "#/trpc/client";
+import type { SaveProfileInput } from "#/types/profile";
+import { saveProfileInputSchema } from "#/validation/profile";
 
 export const Route = createFileRoute("/profile")({
+	loader: async ({ context }) => {
+		await context.queryClient.prefetchQuery({
+			...profileQueryOptions(),
+			staleTime: 60_000,
+		});
+	},
 	component: RouteComponent,
+});
+
+export const { fieldContext, useFieldContext, formContext, useFormContext } =
+	createFormHookContexts();
+
+export const { useAppForm, withForm, withFieldGroup } = createFormHook({
+	fieldComponents: {},
+	formComponents: {},
+	fieldContext,
+	formContext,
+});
+
+const defaultProfile: SaveProfileInput = {
+	firstName: "",
+	lastName: "",
+	hobbies: [],
+	age: 13,
+};
+
+export const formOpts = formOptions({
+	defaultValues: defaultProfile,
 });
 
 function FieldInfo({ field }: { field: AnyFieldApi }) {
@@ -24,43 +61,60 @@ function FieldInfo({ field }: { field: AnyFieldApi }) {
 	);
 }
 
-const ZodSchema = z.object({
-	firstName: z.string().min(3, "You must have a length of at least 3"),
-	lastName: z.string().min(3, "You must have a length of at least 3"),
-	hobbies: z.array(z.string()),
-	age: z.number().gte(13, "You must be 13 to make an account"),
-});
-
-const ProfileForm = () => {
-	type User = z.infer<typeof ZodSchema>;
-	const defaultUser: User = {
-		firstName: "",
-		lastName: "",
-		hobbies: [],
-		age: 13,
-	};
-
-	const formOpts = formOptions({
-		defaultValues: defaultUser,
+function ProfileForm() {
+	const {
+		data: initialData,
+		isLoading,
+		refetch,
+	} = useQuery({
+		...profileQueryOptions(),
+		staleTime: 60_000,
 	});
 
-	const form = useForm({
+	const { mutateAsync, isSuccess, isPending, error } = useMutation({
+		mutationFn: (value: SaveProfileInput) =>
+			getTrpcClient().then((trpcClient) =>
+				trpcClient.profile.save.mutate(value),
+			),
+	});
+
+	const form = useAppForm({
 		...formOpts,
+		defaultValues: initialData,
 		onSubmit: async ({ value }) => {
-			// Do something with form data
-			console.log(value);
+			await mutateAsync(value);
+
+			await refetch();
 		},
 		validators: {
-			onChange: ZodSchema,
+			onChange: saveProfileInputSchema,
 		},
 	});
+
+	const mutationErrorMessage =
+		error instanceof TRPCClientError
+			? error.message
+			: error
+				? "Failed to save profile."
+				: undefined;
+
+	if (isLoading) {
+		return (
+			<main className="min-h-screen bg-[radial-gradient(circle_at_top,#fff7e7_0%,#f8f3e1_45%,#f0e5cf_100%)] px-4 py-8">
+				<div className="mx-auto w-full max-w-4xl">
+					<div className="mb-8 h-24 animate-pulse rounded-2xl bg-white/70" />
+					<div className="h-80 animate-pulse rounded-2xl bg-white/70" />
+				</div>
+			</main>
+		);
+	}
 
 	return (
 		<form
 			onSubmit={(e) => {
 				e.preventDefault();
 				e.stopPropagation();
-				form.handleSubmit();
+				void form.handleSubmit();
 			}}
 			className="flex flex-col gap-4"
 		>
@@ -101,14 +155,7 @@ const ProfileForm = () => {
 				</form.Field>
 			</div>
 			<div>
-				<form.Field
-					name="age"
-					/* validators={{
-						onBlur: ({ value }) => {
-							return value < 1 ? { message: "Invalid Value" } : undefined;
-						},
-					}} */
-				>
+				<form.Field name="age">
 					{(field) => {
 						return (
 							<div>
@@ -126,6 +173,37 @@ const ProfileForm = () => {
 					}}
 				</form.Field>
 			</div>
+			<HobbiesField form={form} />
+			{mutationErrorMessage ? (
+				<p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+					{mutationErrorMessage}
+				</p>
+			) : null}
+			{isSuccess ? (
+				<p className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+					Profile saved.
+				</p>
+			) : null}
+			<form.Subscribe
+				selector={(formState) => [formState.canSubmit, formState.isSubmitting]}
+			>
+				{([canSubmit, isSubmitting]) => (
+					<Button
+						type="submit"
+						disabled={!canSubmit || isSubmitting || isPending}
+					>
+						{isSubmitting ? "..." : "Submit"}
+					</Button>
+				)}
+			</form.Subscribe>
+		</form>
+	);
+}
+
+const HobbiesField = withForm({
+	...formOpts,
+	render: ({ form }) => {
+		return (
 			<form.Field name="hobbies" mode="array">
 				{(hobbiesField) => (
 					<div>
@@ -176,18 +254,9 @@ const ProfileForm = () => {
 					</div>
 				)}
 			</form.Field>
-			<form.Subscribe
-				selector={(formState) => [formState.canSubmit, formState.isSubmitting]}
-			>
-				{([canSubmit, isSubmitting]) => (
-					<Button type="submit" disabled={!canSubmit}>
-						{isSubmitting ? "..." : "Submit"}
-					</Button>
-				)}
-			</form.Subscribe>
-		</form>
-	);
-};
+		);
+	},
+});
 
 function RouteComponent() {
 	return (

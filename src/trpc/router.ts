@@ -1,6 +1,9 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import { z } from "zod";
-
+import {
+	getProfile as getUserProfile,
+	saveProfile as saveUserProfile,
+} from "#/services/profile.service";
 import {
 	createTask,
 	deleteTask,
@@ -8,6 +11,7 @@ import {
 	getTaskById,
 	updateTask,
 } from "#/services/task.service";
+import { saveProfileInputSchema as profileInputSchema } from "#/validation/profile";
 import {
 	createTaskInputSchema,
 	taskIdParamsSchema,
@@ -61,8 +65,18 @@ const taskRouter = t.router({
 	}),
 });
 
+const profileRouter = t.router({
+	get: t.procedure.query(() => {
+		return getUserProfile();
+	}),
+	save: t.procedure.input(profileInputSchema).mutation(({ input }) => {
+		return saveUserProfile(input);
+	}),
+});
+
 export const appRouter = t.router({
 	tasks: taskRouter,
+	profile: profileRouter,
 });
 
 export type AppRouter = typeof appRouter;
