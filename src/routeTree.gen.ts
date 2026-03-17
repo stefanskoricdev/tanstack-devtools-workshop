@@ -9,10 +9,16 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as TrpcTrpcRouteImport } from './routes/trpc/$trpc'
 import { Route as TasksTaskIdRouteImport } from './routes/tasks/$taskId'
 
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -31,36 +37,47 @@ const TasksTaskIdRoute = TasksTaskIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/profile': typeof ProfileRoute
   '/tasks/$taskId': typeof TasksTaskIdRoute
   '/trpc/$trpc': typeof TrpcTrpcRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/profile': typeof ProfileRoute
   '/tasks/$taskId': typeof TasksTaskIdRoute
   '/trpc/$trpc': typeof TrpcTrpcRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/profile': typeof ProfileRoute
   '/tasks/$taskId': typeof TasksTaskIdRoute
   '/trpc/$trpc': typeof TrpcTrpcRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/tasks/$taskId' | '/trpc/$trpc'
+  fullPaths: '/' | '/profile' | '/tasks/$taskId' | '/trpc/$trpc'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/tasks/$taskId' | '/trpc/$trpc'
-  id: '__root__' | '/' | '/tasks/$taskId' | '/trpc/$trpc'
+  to: '/' | '/profile' | '/tasks/$taskId' | '/trpc/$trpc'
+  id: '__root__' | '/' | '/profile' | '/tasks/$taskId' | '/trpc/$trpc'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ProfileRoute: typeof ProfileRoute
   TasksTaskIdRoute: typeof TasksTaskIdRoute
   TrpcTrpcRoute: typeof TrpcTrpcRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ProfileRoute: ProfileRoute,
   TasksTaskIdRoute: TasksTaskIdRoute,
   TrpcTrpcRoute: TrpcTrpcRoute,
 }
